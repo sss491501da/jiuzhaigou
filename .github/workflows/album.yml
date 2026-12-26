@@ -1,0 +1,31 @@
+name: Import winter album
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/album.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the verified public album only, once
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -e index.html ]; then exit 0; fi
+          source_repo="$RUNNER_TEMP/album-source"
+          revision=153c7f9dc2b702f150f6d4938d5447724dc7a584
+          git init -q --bare "$source_repo"
+          git -C "$source_repo" fetch --no-tags --depth=1 https://github.com/qzshen219-pixel/cpp-interview-lab.git "$revision"
+          test "$(git -C "$source_repo" rev-parse "$revision:jiuzhaigou")" = a462213449db4aae373e36799d5250034b869a8c
+          git -C "$source_repo" archive "$revision:jiuzhaigou" | tar -xf -
+          test "$(find media -name '*.webp' | wc -l)" = 88
+          sed -i 's|https://qzshen219-pixel.github.io/cpp-interview-lab/jiuzhaigou/|https://sss491501da.github.io/jiuzhaigou/|g' index.html
+          touch .nojekyll
+          git add -- index.html journal.js style.css media .nojekyll
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish winter photo journal with interactive score'
+          git push origin HEAD:main
